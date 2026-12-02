@@ -16,6 +16,8 @@ from weakness.analyzer import (
     reevaluate_refined_response
 )
 
+from data.loader import load_dataset, get_dataset_preview
+
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -48,7 +50,11 @@ defaults = {
     "refinement_result": None,
     "regeneration_result": None,
     "reevaluation_result": None,
-    "refinement_error": None
+    "refinement_error": None,
+    "dataset": None,
+    "dataset_name": None,
+    "dataset_preview":None,
+    "dataset_error":None
 }
 
 for key, value in defaults.items():
@@ -154,7 +160,7 @@ def execute_refinement_pipeline():
         original_response = st.session_state.generated_response
 
         # PHASE 6A - REFINE PROMPT
-        with st.spinner("Phase 6A: Refining prompt..."):
+        with st.spinner("Refining prompt..."):
 
             refinement = refine_prompt(
                 prompt=original_prompt,
@@ -169,7 +175,7 @@ def execute_refinement_pipeline():
             return
 
         # PHASE 6B - REGENERATE RESPONSE
-        with st.spinner("Phase 6B: Regenerating response..."):
+        with st.spinner("Regenerating response..."):
 
             regeneration = regenerate_response(refinement)
 
@@ -179,7 +185,7 @@ def execute_refinement_pipeline():
             return
 
         # PHASE 6C - RE-EVALUATE RESPONSE
-        with st.spinner("Phase 6C: Re-evaluating response..."):
+        with st.spinner("Re-evaluating response..."):
 
             reevaluation = reevaluate_refined_response(
                 regeneration_result=regeneration,
@@ -213,6 +219,91 @@ st.write(
 
 st.divider()
 
+st.header("Dataset WorkSpace")
+
+uploaded_file = st.file_uploader(
+    "upload your dataset",
+    type=["csv", "xlsx"],
+    accept_multiple_files = False,
+    help="Upload a csv file for data analysis"
+)
+
+if uploaded_file is None:
+    st.session_state.dataset = None
+    st.session_state.dataset_name = None
+    st.session_state.dataset_preview = None
+    st.session_state.dataset_error = None
+
+    st.info("please upload a file to get started")
+
+else:
+    if st.button("Load Dataset", type="primary"):
+        st.session_state.dataset = None
+        st.session_state.dataset_name = None
+        st.session_state.dataset_preview = None
+        st.session_state.dataset_error = None
+
+        with st.spinner("Loading dataset..."):
+            uploaded_file.seek(0)
+            result = load_dataset(uploaded_file)
+
+            if result["success"]:
+                dataframe = result["dataframe"]
+                preview = get_dataset_preview(dataframe)
+                st.session_state.dataset = dataframe
+                st.session_state.dataset_name = result["file_name"]
+                st.session_state.dataset_preview = preview
+            else:
+                st.session_state.dataset_error = result["error"]
+
+# DISPLAY DATASET ERROR
+if st.session_state.dataset_error:
+
+    st.error(st.session_state.dataset_error)
+
+if st.session_state.dataset is not None:
+
+    preview = st.session_state.dataset_preview
+
+    st.success(
+        f"Dataset loaded successfully: "
+        f"{st.session_state.dataset_name}"
+    )
+
+    st.subheader("Dataset Overview")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Total Rows",
+        preview["total_rows"]
+    )
+
+    col2.metric(
+        "Total Columns",
+        preview["total_columns"]
+    )
+
+    col3.metric(
+        "Missing Values",
+        int(st.session_state.dataset.isna().sum().sum())
+    )
+
+    st.subheader("Dataset Preview")
+
+    st.dataframe(
+        preview["preview"],
+        use_container_width=True,
+        hide_index=True
+    )
+
+    with st.expander("View Column Names"):
+
+        for column in preview["column_names"]:
+
+            st.write(column)
+
+st.divider()
 
 # ==========================================
 # USER PROMPT INPUT

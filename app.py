@@ -18,6 +18,10 @@ from weakness.analyzer import (
 
 from data.loader import load_dataset, get_dataset_preview
 
+from data.profiler import (
+    generate_dataset_profile,
+    generate_dataset_context
+)
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -54,7 +58,9 @@ defaults = {
     "dataset": None,
     "dataset_name": None,
     "dataset_preview":None,
-    "dataset_error":None
+    "dataset_error":None,
+    "dataset_profile": None,
+    "dataset_context":None
 }
 
 for key, value in defaults.items():
@@ -83,7 +89,9 @@ def generate_and_evaluate(
     st.session_state.refinement_result = None
     st.session_state.regeneration_result = None
     st.session_state.reevaluation_result = None
-    st.session_state.refinement_error = None    
+    st.session_state.refinement_error = None
+    st.session_state.dataset_profile = None
+    st.session_state.dataset_context = None
 
     st.session_state.result_original_prompt = original_prompt
     st.session_state.execution_prompt = execution_prompt
@@ -253,6 +261,11 @@ else:
                 st.session_state.dataset = dataframe
                 st.session_state.dataset_name = result["file_name"]
                 st.session_state.dataset_preview = preview
+
+                profile = generate_dataset_profile(dataframe)
+                context = generate_dataset_context(dataframe)
+                st.session_state.dataset_profile = profile
+                st.session_state.dataset_context = context
             else:
                 st.session_state.dataset_error = result["error"]
 
@@ -303,6 +316,64 @@ if st.session_state.dataset is not None:
 
             st.write(column)
 
+
+# PHASE 2F - DATASET PROFILING DISPLAY
+
+if st.session_state.dataset_profile is not None:
+
+    profile = st.session_state.dataset_profile
+
+    st.subheader("Dataset Profile")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Numerical Columns",
+        len(profile["column_groups"]["numerical"])
+    )
+
+    col2.metric(
+        "Categorical Columns",
+        len(profile["column_groups"]["categorical"])
+    )
+
+    col3.metric(
+        "Date Columns",
+        len(profile["column_groups"]["date"])
+    )
+
+    with st.expander("Column Data Types"):
+
+        st.json(profile["column_types"])
+
+    with st.expander("Data Quality Report"):
+
+        st.write(
+            "Total Missing Values:",
+            profile["missing_values"]["total_missing_values"]
+        )
+
+        st.write(
+            "Total Duplicate Rows:",
+            profile["duplicate_rows"]["total_duplicate_rows"]
+        )
+
+        st.json(profile["missing_values"]["missing_by_column"])
+
+    with st.expander("Numerical Statistics"):
+
+        st.json(profile["numerical_statistics"])
+
+    with st.expander("Column Classification"):
+
+        st.json(profile["column_groups"])
+
+    with st.expander("Structured Dataset Context"):
+
+        st.code(
+            st.session_state.dataset_context,
+            language="json"
+        )
 st.divider()
 
 # ==========================================

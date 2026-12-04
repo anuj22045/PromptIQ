@@ -1,12 +1,17 @@
 
 from data.loader import load_dataset
 # from data.profiler import extract_column_names
+import json
+
 from data.profiler import (
     extract_column_names,
     identify_column_types,
     identify_missing_values,
     identify_duplicate_rows,
-    generate_numerical_statistics
+    generate_numerical_statistics,
+    classify_columns,
+    generate_dataset_profile,
+    generate_dataset_context
 )
 import pandas as pd
 
@@ -203,3 +208,124 @@ print("Missing values test passed!")
 
 
 # print("\nAll Phase 2D tests passed!")
+
+
+
+# COLUMN CLASSIFICATION TEST
+# TEST 1 - Sales dataset classification
+
+result = load_dataset("sales.csv")
+
+assert result["success"] is True
+
+df = result["dataframe"]
+
+column_groups = classify_columns(df)
+
+print("\nCOLUMN CLASSIFICATION TEST\n")
+
+for category, columns in column_groups.items():
+
+    print(f"{category.title()}: {columns}")
+
+assert column_groups["numerical"] == [
+    "revenue", "profit"
+]
+
+assert column_groups["categorical"] == [
+    "product", "category", "region"
+]
+
+assert column_groups["date"] == ["sale_date"]
+
+print("\nSales dataset classification passed!")
+
+
+# TEST 2 - Boolean and datetime columns
+
+test_data = pd.DataFrame({
+    "employee": ["Rahul", "Amit", "Priya"],
+    "salary": [25000, 35000, 45000],
+    "is_active": [True, False, True],
+    "joining_date": pd.to_datetime([
+        "2024-01-10",
+        "2024-02-15",
+        "2024-03-20"
+    ])
+})
+
+result = classify_columns(test_data)
+
+assert result["numerical"] == ["salary"]
+assert result["categorical"] == ["employee"]
+assert result["boolean"] == ["is_active"]
+assert result["date"] == ["joining_date"]
+
+print("Boolean and datetime classification passed!")
+
+
+# TEST 3 - Empty column and invalid date
+
+test_data = pd.DataFrame({
+    "empty_column": [None, None],
+    "invalid_date": ["2026-15-40", "2026-20-50"],
+    "product": ["Laptop", "Mobile"]
+})
+
+result = classify_columns(test_data)
+
+assert "empty_column" in result["unknown"]
+assert "invalid_date" in result["categorical"]
+
+print("Empty column and invalid date test passed!")
+
+
+# DATASET PROFILE AND CONTEXT TEST
+result = load_dataset("sales.csv")
+
+assert result["success"] is True
+
+df = result["dataframe"]
+
+
+# TEST 1 - Complete dataset profile
+
+profile = generate_dataset_profile(df)
+
+assert profile["total_rows"] == 5
+assert profile["total_columns"] == 6
+assert len(profile["column_names"]) == 6
+
+assert profile["missing_values"]["total_missing_values"] == 0
+
+assert profile["duplicate_rows"]["total_duplicate_rows"] == 0
+
+assert profile["column_groups"]["numerical"] == [
+    "revenue", "profit"
+]
+
+assert profile["column_groups"]["date"] == [
+    "sale_date"
+]
+
+print("\nComplete dataset profile test passed!")
+
+
+# TEST 2 - Generate LLM context
+
+context = generate_dataset_context(df)
+
+assert isinstance(context, str)
+
+parsed_context = json.loads(context)
+
+assert parsed_context == profile
+
+print("LLM dataset context test passed!")
+
+
+# Display generated context
+
+print("\nGENERATED DATASET CONTEXT\n")
+
+print(context)

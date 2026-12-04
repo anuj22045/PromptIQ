@@ -5,7 +5,8 @@ from data.profiler import (
     extract_column_names,
     identify_column_types,
     identify_missing_values,
-    identify_duplicate_rows
+    identify_duplicate_rows,
+    generate_numerical_statistics
 )
 import pandas as pd
 
@@ -136,3 +137,69 @@ assert identify_duplicate_rows(clean_df)["total_duplicate_rows"] == 0
 print("\nClean dataset test passed!")
 
 print("\nAll Phase 2C tests passed!")
+
+
+
+# NUMERICAL STATISTICS TEST
+test_data = pd.DataFrame({
+    "product": ["Laptop", "Mobile", "Chair", "Table", "Monitor"],
+    "revenue": [10000, 20000, 30000, 40000, 50000],
+    "profit": [1000, 2000, 3000, 4000, 5000]
+})
+
+statistics = generate_numerical_statistics(test_data)
+
+print("\nNUMERICAL STATISTICS TEST")
+
+for column, stats in statistics.items():
+
+    print(f"\nColumn: {column}")
+
+    for name, value in stats.items():
+
+        print(f"{name}: {value}")
+
+
+# TEST 1 - Verify numerical statistics
+
+assert statistics["revenue"]["min"] == 10000
+assert statistics["revenue"]["max"] == 50000
+assert statistics["revenue"]["mean"] == 30000
+assert statistics["revenue"]["median"] == 30000
+assert statistics["revenue"]["std"] == 15811.39
+
+print("\nNumerical statistics test passed!")
+
+
+# TEST 2 - Ignore text columns
+
+assert "product" not in statistics
+
+print("Non-numerical column test passed!")
+
+
+# TEST 3 - Dataset without numerical columns
+
+text_data = pd.DataFrame({
+    "product": ["Laptop", "Mobile"]
+})
+
+assert generate_numerical_statistics(text_data) == {}
+
+print("Text-only dataset test passed!")
+
+
+# TEST 4 - Handle missing values
+
+missing_data = pd.DataFrame({
+    "revenue": [10000, None, 30000]
+})
+
+result = generate_numerical_statistics(missing_data)
+
+assert result["revenue"]["mean"] == 20000
+
+print("Missing values test passed!")
+
+
+# print("\nAll Phase 2D tests passed!")

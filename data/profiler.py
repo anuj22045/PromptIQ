@@ -74,3 +74,39 @@ def identify_duplicate_rows(dataframe):
 
         "duplicate_percentage": duplicate_percentage
     }
+
+
+# NUMERICAL STATISTICS
+def generate_numerical_statistics(dataframe):
+
+    if not isinstance(dataframe, pd.DataFrame):
+        raise ValueError("Invalid dataset.")
+
+    if dataframe.empty:
+        raise ValueError("The dataset is empty.")
+
+    numerical_columns = dataframe.select_dtypes(
+        include=["number"]
+    ).columns
+
+    statistics = {}
+
+    for column in numerical_columns:
+
+        values = dataframe[column]
+
+        column_stats = {
+            "min": values.min(),
+            "max": values.max(),
+            "mean": values.mean(),
+            "median": values.median(),
+            "std": values.std()
+        }
+
+        statistics[column] = {
+            key: round(float(value), 2)
+            if pd.notna(value) else None
+            for key, value in column_stats.items()
+        }
+
+    return statistics

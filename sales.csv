@@ -1,0 +1,6 @@
+product,category,revenue,profit,region,sale_date
+Laptop,Electronics,55000,8000,North,2026-01-10
+Mobile,Electronics,30000,4000,South,2026-01-12
+Chair,Furniture,8000,1500,North,2026-01-15
+Table,Furniture,12000,2500,East,2026-01-18
+Monitor,Electronics,18000,3500,West,2026-01-20

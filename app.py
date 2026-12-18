@@ -23,6 +23,10 @@ from data.profiler import (
     generate_dataset_context
 )
 
+from data.database import import_dataset
+
+
+
 # ==========================================
 # PAGE CONFIGURATION
 # ==========================================
@@ -60,7 +64,9 @@ defaults = {
     "dataset_preview":None,
     "dataset_error":None,
     "dataset_profile": None,
-    "dataset_context":None
+    "dataset_context":None,
+    "database_import_result": None,
+    "database_import_error": None
 }
 
 for key, value in defaults.items():
@@ -92,6 +98,8 @@ def generate_and_evaluate(
     st.session_state.refinement_error = None
     st.session_state.dataset_profile = None
     st.session_state.dataset_context = None
+    st.session_state.database_import_result = None
+    st.session_state.database_import_error = None
 
     st.session_state.result_original_prompt = original_prompt
     st.session_state.execution_prompt = execution_prompt
@@ -374,6 +382,68 @@ if st.session_state.dataset_profile is not None:
             st.session_state.dataset_context,
             language="json"
         )
+
+
+# ==========================================
+# PHASE 3C - DATABASE IMPORT INTEGRATION
+# ==========================================
+
+if st.session_state.dataset is not None:
+
+    st.subheader("Database Integration")
+
+    if st.button(
+        "Import Dataset to PostgreSQL",
+        disabled=st.session_state.database_import_result is not None
+    ):
+
+        st.session_state.database_import_error = None
+
+        try:
+
+            with st.spinner("Importing dataset into PostgreSQL..."):
+
+                result = import_dataset(
+                    st.session_state.dataset,
+                    st.session_state.dataset_name
+                )
+
+                st.session_state.database_import_result = result
+
+        except Exception as e:
+
+            st.session_state.database_import_error = str(e)
+
+    if st.session_state.database_import_error:
+
+        st.error(st.session_state.database_import_error)
+
+    if st.session_state.database_import_result is not None:
+
+        result = st.session_state.database_import_result
+
+        st.success("Dataset successfully imported into PostgreSQL.")
+
+        col1, col2 = st.columns(2)
+
+        col1.metric("Imported Rows", result["total_rows"])
+
+        col2.metric("Imported Columns", result["total_columns"])
+
+        st.write("**Database Table:**")
+
+        st.code(
+            f"{result['schema']}.{result['table_name']}"
+        )
+
+        with st.expander("View Column Mapping"):
+
+            st.dataframe(
+                result["column_mapping"],
+                hide_index=True,
+                use_container_width=True
+            )
+
 st.divider()
 
 # ==========================================

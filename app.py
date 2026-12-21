@@ -25,6 +25,14 @@ from data.profiler import (
 
 from data.database import import_dataset
 
+from data.database import (
+    import_dataset,
+    verify_imported_dataset,
+    drop_imported_dataset,
+    DatabaseOperationError
+)
+
+from uuid import uuid4
 
 
 # ==========================================
@@ -72,6 +80,9 @@ defaults = {
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
+
+    if "dataset_session_id" not in st.session_state:
+        st.session_state.dataset_session_id = uuid4().hex
 
 
 # ==========================================
@@ -235,6 +246,38 @@ st.write(
 
 st.divider()
 
+
+
+def cleanup_previous_dataset():
+
+    previous_import = st.session_state.database_import_result
+
+    if previous_import is not None:
+
+        try:
+
+            drop_imported_dataset(
+                previous_import,
+                st.session_state.dataset_session_id
+            )
+
+        except (DatabaseOperationError, PermissionError) as e:
+
+            st.error(str(e))
+            return False
+
+        except Exception:
+
+            st.error("Unable to clean up the previous dataset.")
+            return False
+
+    st.session_state.database_import_result = None
+    st.session_state.database_import_error = None
+
+    return True
+
+
+
 st.header("Dataset WorkSpace")
 
 uploaded_file = st.file_uploader(
@@ -245,12 +288,15 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is None:
+    if not cleanup_previous_dataset():
+        st.stop()
     st.session_state.dataset = None
     st.session_state.dataset_name = None
     st.session_state.dataset_preview = None
     st.session_state.dataset_error = None
 
     st.info("please upload a file to get started")
+    
 
 else:
     if st.button("Load Dataset", type="primary"):
@@ -405,14 +451,23 @@ if st.session_state.dataset is not None:
 
                 result = import_dataset(
                     st.session_state.dataset,
-                    st.session_state.dataset_name
+                    st.session_state.dataset_name,
+                    st.session_state.dataset_session_id
                 )
 
                 st.session_state.database_import_result = result
-
-        except Exception as e:
+                result["verification"] = verify_imported_dataset(
+                    result,
+                    st.session_state.dataset_session_id
+                )
+        except (DatabaseOperationError, PermissionError) as e:
 
             st.session_state.database_import_error = str(e)
+
+        except Exception:
+            st.session_state.database_import_error = (
+                "Unable to import or verify the dataset."
+            )
 
     if st.session_state.database_import_error:
 

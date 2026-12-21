@@ -261,12 +261,12 @@ def cleanup_previous_dataset():
                 st.session_state.dataset_session_id
             )
 
-        except (DatabaseOperationError, PermissionError) as e:
+        except (DatabaseOperationError, PermissionError) as e: 
 
-            st.error(str(e))
+            st.error(str(e)) 
             return False
 
-        except Exception:
+        except Exception: 
 
             st.error("Unable to clean up the previous dataset.")
             return False

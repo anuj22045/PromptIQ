@@ -23,6 +23,18 @@ from data.profiler import (
     generate_dataset_context
 )
 
+from data.database import import_dataset
+
+from data.database import (
+    import_dataset,
+    verify_imported_dataset,
+    drop_imported_dataset,
+    DatabaseOperationError
+)
+
+from uuid import uuid4
+
+
 # ==========================================
 # PAGE CONFIGURATION
 # ==========================================
@@ -60,12 +72,17 @@ defaults = {
     "dataset_preview":None,
     "dataset_error":None,
     "dataset_profile": None,
-    "dataset_context":None
+    "dataset_context":None,
+    "database_import_result": None,
+    "database_import_error": None
 }
 
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
+
+    if "dataset_session_id" not in st.session_state:
+        st.session_state.dataset_session_id = uuid4().hex
 
 
 # ==========================================
@@ -92,6 +109,8 @@ def generate_and_evaluate(
     st.session_state.refinement_error = None
     st.session_state.dataset_profile = None
     st.session_state.dataset_context = None
+    st.session_state.database_import_result = None
+    st.session_state.database_import_error = None
 
     st.session_state.result_original_prompt = original_prompt
     st.session_state.execution_prompt = execution_prompt
@@ -227,6 +246,38 @@ st.write(
 
 st.divider()
 
+
+
+def cleanup_previous_dataset():
+
+    previous_import = st.session_state.database_import_result
+
+    if previous_import is not None:
+
+        try:
+
+            drop_imported_dataset(
+                previous_import,
+                st.session_state.dataset_session_id
+            )
+
+        except (DatabaseOperationError, PermissionError) as e:
+
+            st.error(str(e))
+            return False
+
+        except Exception:
+
+            st.error("Unable to clean up the previous dataset.")
+            return False
+
+    st.session_state.database_import_result = None
+    st.session_state.database_import_error = None
+
+    return True
+
+
+
 st.header("Dataset WorkSpace")
 
 uploaded_file = st.file_uploader(
@@ -237,12 +288,15 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is None:
+    if not cleanup_previous_dataset():
+        st.stop()
     st.session_state.dataset = None
     st.session_state.dataset_name = None
     st.session_state.dataset_preview = None
     st.session_state.dataset_error = None
 
     st.info("please upload a file to get started")
+    
 
 else:
     if st.button("Load Dataset", type="primary"):
@@ -374,6 +428,77 @@ if st.session_state.dataset_profile is not None:
             st.session_state.dataset_context,
             language="json"
         )
+
+
+# ==========================================
+# PHASE 3C - DATABASE IMPORT INTEGRATION
+# ==========================================
+
+if st.session_state.dataset is not None:
+
+    st.subheader("Database Integration")
+
+    if st.button(
+        "Import Dataset to PostgreSQL",
+        disabled=st.session_state.database_import_result is not None
+    ):
+
+        st.session_state.database_import_error = None
+
+        try:
+
+            with st.spinner("Importing dataset into PostgreSQL..."):
+
+                result = import_dataset(
+                    st.session_state.dataset,
+                    st.session_state.dataset_name,
+                    st.session_state.dataset_session_id
+                )
+
+                st.session_state.database_import_result = result
+                result["verification"] = verify_imported_dataset(
+                    result,
+                    st.session_state.dataset_session_id
+                )
+        except (DatabaseOperationError, PermissionError) as e:
+
+            st.session_state.database_import_error = str(e)
+
+        except Exception:
+            st.session_state.database_import_error = (
+                "Unable to import or verify the dataset."
+            )
+
+    if st.session_state.database_import_error:
+
+        st.error(st.session_state.database_import_error)
+
+    if st.session_state.database_import_result is not None:
+
+        result = st.session_state.database_import_result
+
+        st.success("Dataset successfully imported into PostgreSQL.")
+
+        col1, col2 = st.columns(2)
+
+        col1.metric("Imported Rows", result["total_rows"])
+
+        col2.metric("Imported Columns", result["total_columns"])
+
+        st.write("**Database Table:**")
+
+        st.code(
+            f"{result['schema']}.{result['table_name']}"
+        )
+
+        with st.expander("View Column Mapping"):
+
+            st.dataframe(
+                result["column_mapping"],
+                hide_index=True,
+                use_container_width=True
+            )
+
 st.divider()
 
 # ==========================================
